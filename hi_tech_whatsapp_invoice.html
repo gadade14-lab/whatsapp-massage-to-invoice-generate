@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HI-TECH ELECTRONICS - WhatsApp Invoice Maker</title>
+<style>
+:root{--blue:#123d70;--yellow:#f4c542;--light:#f3f6fa;--line:#d8e0ea}
+*{box-sizing:border-box}body{margin:0;background:var(--light);font-family:Arial,sans-serif;color:#172334}
+header{background:var(--blue);color:white;padding:18px 16px;text-align:center;border-bottom:5px solid var(--yellow)}
+header h1{margin:0;font-size:22px;letter-spacing:.5px}header p{margin:6px 0 0;font-size:13px}
+main{max-width:1050px;margin:18px auto;padding:0 12px}.panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 2px 8px #18385b0b}
+h2{font-size:17px;color:var(--blue);margin:0 0 12px}.hint{font-size:13px;color:#586779;line-height:1.5}
+textarea{width:100%;min-height:220px;padding:12px;border:1px solid #bdc9d7;border-radius:8px;font:13px/1.5 monospace;resize:vertical}
+button{border:0;border-radius:8px;padding:11px 15px;font-weight:700;cursor:pointer;background:var(--blue);color:#fff;margin:5px 5px 0 0}
+button.secondary{background:#e8eef6;color:var(--blue)}button.warn{background:#a33b32}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+input{width:100%;padding:9px;border:1px solid #c7d1dd;border-radius:7px;font-size:14px}
+label{font-size:12px;color:#586779;display:block;margin-bottom:4px}
+table{width:100%;border-collapse:collapse;font-size:13px}th{background:#eaf0f7;color:var(--blue);text-align:left}th,td{border:1px solid var(--line);padding:7px}td input{min-width:55px;padding:7px}td .prod{min-width:140px}.table-wrap{overflow-x:auto}
+.total{text-align:right;font-size:19px;font-weight:800;color:var(--blue);margin-top:14px}
+.status{font-size:13px;margin-top:8px;color:#a33b32}.small{font-size:12px;color:#64748b}
+.invoice-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;border-bottom:2px solid var(--yellow);padding-bottom:10px;margin-bottom:12px}
+.invoice-head h2{font-size:21px;margin:0}.invoice-head p{margin:4px 0;font-size:12px}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.invoice-head{display:block}}
+@media print{body{background:#fff}header,.no-print,#pastePanel{display:none!important}main{max-width:none;margin:0;padding:0}.panel{border:0;box-shadow:none;padding:0}.invoice-head{display:flex}table{font-size:11px}td,th{padding:5px}input{border:0;padding:0;background:transparent;color:#000}.total{font-size:17px}}
+</style>
+</head>
+<body>
+<header><h1>HI-TECH ELECTRONICS</h1><p>WHATSAPP ORDER → INVOICE MAKER</p></header>
+<main>
+<section class="panel no-print" id="pastePanel">
+<h2>1. Paste WhatsApp Order Message</h2>
+<p class="hint">पूरा WhatsApp order message नीचे paste करें। ऐप customer details और products अपने-आप पढ़ेगा। Qty या Price में NaN / blank होने पर उसे खाली रखेगा ताकि आप सही value भर सकें।</p>
+<textarea id="raw" placeholder="Paste your WhatsApp order message here..."></textarea>
+<button onclick="parseOrder()">Convert to Invoice</button>
+<button class="secondary" onclick="loadExample()">Load Example</button>
+<button class="secondary" onclick="clearAll()">Clear</button>
+<div id="parseStatus" class="status"></div>
+</section>
+
+<section class="panel" id="customerPanel">
+<div class="invoice-head">
+  <div><h2>HI-TECH ELECTRONICS</h2><p>D-67, Balaji Nagar, Chhatrapati Sambhaji Nagar - 431005, Maharashtra, India</p><p>GSTIN: 27AWPPG2323R1Z0</p><p>Website: ccmhitechelectronics.in | Email: gadade14@gmail.com</p></div>
+  <div style="text-align:right"><h2>INVOICE</h2><p>Parts & Accessories</p></div>
+</div>
+<h2 class="no-print">2. Customer & Invoice Details</h2>
+<div class="grid">
+<div><label>Customer Name</label><input id="custName"></div>
+<div><label>Mobile</label><input id="mobile"></div>
+<div><label>Address</label><input id="address"></div>
+<div><label>State</label><input id="state"></div>
+<div><label>Pincode</label><input id="pincode"></div>
+<div><label>Invoice Number</label><input id="invoiceNo"></div>
+<div><label>Invoice Date</label><input id="invoiceDate" type="date"></div>
+<div><label>GST (%) (optional)</label><input id="gst" type="number" min="0" step="0.01" value="0" oninput="render()"></div>
+</div>
+</section>
+
+<section class="panel">
+<div class="no-print" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+<h2 style="margin:0">3. Product / Invoice Items</h2>
+<div><button class="secondary" onclick="addRow()">+ Add Product</button></div>
+</div>
+<div class="table-wrap" style="margin-top:12px">
+<table><thead><tr><th style="width:42px">Sr.</th><th>Product</th><th style="width:90px">Qty</th><th style="width:120px">Rate (₹)</th><th style="width:125px">Amount (₹)</th><th class="no-print">Action</th></tr></thead><tbody id="items"></tbody></table>
+</div>
+<div class="total" id="summary">Subtotal: ₹0.00<br>GST: ₹0.00<br>Grand Total: ₹0.00</div>
+<p class="small">Note: यहाँ Price को प्रति पीस Rate माना गया है। Amount = Qty × Rate. आप हर Qty और Rate को invoice बनाने से पहले edit कर सकते हैं।</p>
+<div class="no-print">
+<button onclick="window.print()">Print / Save PDF</button>
+<button class="secondary" onclick="copyInvoice()">Copy Invoice Text</button>
+<button class="secondary" onclick="shareWhatsApp()">Share on WhatsApp</button>
+</div>
+</section>
+</main>
+<script>
+let rows=[];
+const example=`🛒 HI-TECH ELECTRONIC PARTS ORDER
+👤 CUSTOMER DETAILS
+Name : SVP WEIGHING SYSTEMS
+Address : ANDHRA PRADESH SRIKAKULAM DISTRICT NARASANNAPETA MANDAL 532421
+Pincode : 532421
+State : ANDHRA PRADESH
+Mobile : 9392082959
+📦 ORDER DETAILS
+Product : CAPACITOR 2.5UF
+Qty : 5
+Price : ₹200
+Product : RUBBER WHEELS BASE
+Qty : 6
+Price : ₹180
+Product : ENCODER WHEELS
+Qty : 2
+Price : ₹200
+Product : RUBBER WHEELS 6PCS
+Qty : 6
+Price : ₹720
+Product : RUBBER WITH BASE
+Qty : 6
+Price : ₹300
+Product : COUNTER SENSOR WITH CONNECTOR
+Qty : NaN
+Price : ₹NaN
+Product : ENCODER SENSOR
+Qty : 2
+Price : ₹300
+Product : STACKER SENSOR
+Qty : 1
+Price : ₹150
+Product : HOPPER SENSOR
+Qty : 2
+Price : ₹300
+Product : COLOUR SENSOR
+Qty : 1
+Price : ₹850
+Product : 9VDC MOTOR
+Qty : 1
+Price : ₹350
+Product : TRANSFORMER LNC
+Qty : 1
+Price : ₹350
+Product : MIX VALUE IR SENSOR UP
+Qty : 1
+Price : ₹600
+Product : MIX VALUE PCB
+Qty : 1
+Price : ₹900
+Product : RUBBER BELT LNC
+Qty : 5
+Price : ₹250
+Product : RUBBER PAD 3.1MM
+Qty : 1
+Price : ₹50
+Product : RUBBER PAD 3.3MM
+Qty : 1
+Price : ₹60
+Product : KEYPAD MIX VALUE
+Qty : 1
+Price : ₹400
+Product : KEYPAD SEMI VALUE
+Qty : 1
+Price : ₹400`;
+function cleanNum(v){if(v==null)return '';let s=String(v).replace(/[₹,\s]/g,'');if(!s||/nan|null|undefined/i.test(s))return '';let n=Number(s);return Number.isFinite(n)&&n>=0?n:''}
+function setVal(id,v){document.getElementById(id).value=v||''}
+function parseOrder(){
+ const t=document.getElementById('raw').value;
+ if(!t.trim()){document.getElementById('parseStatus').textContent='पहले WhatsApp message paste करें।';return}
+ const field=(name)=>{let m=t.match(new RegExp('^\\s*'+name+'\\s*:\\s*(.*)$','im'));return m?m[1].trim():''};
+ setVal('custName',field('Name'));setVal('mobile',field('Mobile'));setVal('address',field('Address'));setVal('state',field('State'));setVal('pincode',field('Pincode'));
+ rows=[];
+ const lines=t.split(/\r?\n/);
+ for(let i=0;i<lines.length;i++){
+   let m=lines[i].match(/^\s*Product\s*:\s*(.*?)\s*$/i);
+   if(m){
+     let qty='',price='';
+     for(let j=i+1;j<Math.min(i+5,lines.length);j++){
+       let q=lines[j].match(/^\s*Qty\s*:\s*(.*?)\s*$/i);if(q)qty=cleanNum(q[1]);
+       let p=lines[j].match(/^\s*Price\s*:\s*(.*?)\s*$/i);if(p)price=cleanNum(p[1]);
+       if(j>i+1 && /^\s*Product\s*:/i.test(lines[j]))break;
+     }
+     rows.push({name:m[1].trim(),qty,rate:price});
+   }
+ }
+ render();
+ let missing=rows.filter(r=>r.qty===''||r.rate==='').length;
+ document.getElementById('parseStatus').textContent=`${rows.length} products मिले। ${missing?missing+' product(s) में Qty या Rate भरना बाकी है।':'सभी Qty और Rate पढ़ लिए गए हैं।'}`;
+}
+function addRow(){rows.push({name:'',qty:1,rate:''});render()}
+function removeRow(i){rows.splice(i,1);render()}
+function update(i,k,v){rows[i][k]=k==='name'?v:cleanNum(v);renderTotals()}
+function money(n){return '₹'+(Number(n)||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function render(){
+ const body=document.getElementById('items');body.innerHTML='';
+ rows.forEach((r,i)=>{
+  const tr=document.createElement('tr');
+  tr.innerHTML=`<td>${i+1}</td><td><input class="prod" aria-label="Product" value="${esc(r.name)}" oninput="update(${i},'name',this.value)"></td><td><input type="number" min="0" step="any" placeholder="Qty" value="${r.qty}" oninput="update(${i},'qty',this.value)"></td><td><input type="number" min="0" step="any" placeholder="Rate" value="${r.rate}" oninput="update(${i},'rate',this.value)"></td><td id="amt${i}">${money((Number(r.qty)||0)*(Number(r.rate)||0))}</td><td class="no-print"><button class="warn" style="padding:6px 9px;margin:0" onclick="removeRow(${i})">×</button></td>`;
+  body.appendChild(tr);
+ });
+ renderTotals();
+}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function totals(){let sub=rows.reduce((a,r)=>a+(Number(r.qty)||0)*(Number(r.rate)||0),0);let gp=Number(document.getElementById('gst').value)||0;let tax=sub*gp/100;return{sub,tax,grand:sub+tax}}
+function renderTotals(){rows.forEach((r,i)=>{let e=document.getElementById('amt'+i);if(e)e.textContent=money((Number(r.qty)||0)*(Number(r.rate)||0))});let t=totals();document.getElementById('summary').innerHTML=`Subtotal: ${money(t.sub)}<br>GST (${Number(document.getElementById('gst').value)||0}%): ${money(t.tax)}<br>Grand Total: ${money(t.grand)}`}
+function invoiceText(){let t=totals();let s=`HI-TECH ELECTRONICS\nPARTS INVOICE\nInvoice No: ${document.getElementById('invoiceNo').value}\nDate: ${document.getElementById('invoiceDate').value}\n\nCustomer: ${document.getElementById('custName').value}\nMobile: ${document.getElementById('mobile').value}\nAddress: ${document.getElementById('address').value}\n${document.getElementById('state').value} - ${document.getElementById('pincode').value}\n\nSr | Product | Qty | Rate | Amount\n`;rows.forEach((r,i)=>s+=`${i+1} | ${r.name} | ${r.qty||'-'} | ${r.rate===''?'-':money(r.rate)} | ${money((Number(r.qty)||0)*(Number(r.rate)||0))}\n`);return s+`\nSubtotal: ${money(t.sub)}\nGST: ${money(t.tax)}\nGRAND TOTAL: ${money(t.grand)}`}
+function copyInvoice(){let s=invoiceText();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(s).then(()=>alert('Invoice text copied.')).catch(()=>prompt('Copy invoice text:',s));else prompt('Copy invoice text:',s)}
+function shareWhatsApp(){let url='https://wa.me/?text='+encodeURIComponent(invoiceText());window.open(url,'_blank')}
+function clearAll(){if(!confirm('सारा data clear करना है?'))return;rows=[];['raw','custName','mobile','address','state','pincode'].forEach(id=>setVal(id,''));document.getElementById('parseStatus').textContent='';render()}
+function loadExample(){document.getElementById('raw').value=example;parseOrder()}
+function init(){let d=new Date();setVal('invoiceDate',new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10));setVal('invoiceNo','HT-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-001');render()}
+init();
+</script>
+</body>
+</html>
